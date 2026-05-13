@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application (coordinator or leader)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["coordinator", "leader"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "An activity tracked by a coordinator",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "coordinatorName": { "type": "string" },
+        "project": { "type": "string" },
+        "activity": { "type": "string" },
+        "effort": { "type": "string", "enum": ["XS", "S", "M", "L", "XL"] },
+        "estimatedHours": { "type": "number" },
+        "actualHours": { "type": "number", "nullable": true },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "blocked"] },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "coordinatorName", "project", "activity", "effort", "estimatedHours", "status", "date", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Users collection containing profile and role information."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Tasks created by coordinators."
+    }
+  }
+}
