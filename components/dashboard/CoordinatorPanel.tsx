@@ -94,7 +94,7 @@ export function CoordinatorPanel({ tasks, onAdd, onUpdate, onDelete }: Coordinat
         <div className="text-center py-16 text-slate-400">
           <div className="text-5xl mb-3">📋</div>
           <div className="text-base font-semibold text-slate-500">Sin actividades para {view === "today" ? "hoy" : "esta semana"}</div>
-          <div className="text-[13px] mt-1.5">Pulsa "+ Nueva actividad" para comenzar</div>
+          <div className="text-[13px] mt-1.5">Pulsa &quot;+ Nueva actividad&quot; para comenzar</div>
         </div>
       ) : (
         filtered.map(t => <TaskCard key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} />)

@@ -52,8 +52,9 @@ export function useTasks() {
       setTasks(docs);
       setLoading(false);
     }, (error) => {
-      handleFirestoreError(error, OperationType.GET, 'tasks');
+      console.error("Task query error:", error);
       setLoading(false);
+      handleFirestoreError(error, OperationType.GET, 'tasks');
     });
 
     return () => unsubscribe();

@@ -8,7 +8,7 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null;
     }
 
     function existing() {
@@ -51,7 +51,9 @@ service cloud.firestore {
 
     function isValidTask(data) {
         return data.keys().hasAll(['userId', 'coordinatorName', 'project', 'activity', 'effort', 'estimatedHours', 'status', 'date', 'createdAt', 'updatedAt']) &&
-               (data.keys().size() == 10 || (data.keys().size() == 11 && data.keys().hasAll(['actualHours', 'notes']))) &&
+               (data.keys().size() == 10 || 
+                (data.keys().size() == 11 && (data.keys().hasAll(['actualHours']) || data.keys().hasAll(['notes']))) || 
+                (data.keys().size() == 12 && data.keys().hasAll(['actualHours', 'notes']))) &&
                data.userId == request.auth.uid &&
                data.coordinatorName is string && data.coordinatorName.size() <= 100 &&
                data.project is string && data.project.size() <= 100 &&

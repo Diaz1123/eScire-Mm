@@ -1,19 +1,34 @@
 "use client";
 
 import React, { useState } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
+
+const WorkloadChart = dynamic(() => import('@/components/dashboard/WorkloadChart'), { ssr: false, loading: () => <div className="flex items-center justify-center h-full text-slate-400 text-sm">Cargando gráfico...</div> });
+const EfficiencyChart = dynamic(() => import('@/components/dashboard/EfficiencyChart'), { ssr: false, loading: () => <div className="flex items-center justify-center h-full text-slate-400 text-sm">Cargando gráfico...</div> });
+
 import { Pill } from '@/components/ui/Pill';
 import { Badge } from '@/components/ui/Badge';
 import { Task } from '@/hooks/use-tasks';
 import { todayStr, weekDates, EFFORT, STATUS } from '@/lib/constants';
+import { downloadCSV } from '@/lib/utils';
 
 interface LeaderDashboardProps {
   tasks: Task[];
 }
 
+const GCard = ({ icon, label, val, sub, color = "#0f172a" }: any) => (
+  <Card className="p-4 px-5 flex-1 min-w-0">
+    <div className="text-[22px] mb-1">{icon}</div>
+    <div className="text-2xl font-extrabold" style={{ color }}>{val}</div>
+    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{label}</div>
+    {sub && <div className="text-[11px] text-slate-400 mt-0.5">{sub}</div>}
+  </Card>
+);
+
 export function LeaderDashboard({ tasks }: LeaderDashboardProps) {
   const [filter, setFilter] = useState("week");
+  const [selectedCoordReport, setSelectedCoordReport] = useState("");
   
   const currentWeekDates = weekDates();
   const filtered = tasks.filter(t => 
@@ -67,14 +82,47 @@ export function LeaderDashboard({ tasks }: LeaderDashboardProps) {
     Real: c.act 
   }));
 
-  const GCard = ({ icon, label, val, sub, color = "#0f172a" }: any) => (
-    <Card className="p-4 px-5 flex-1 min-w-0">
-      <div className="text-[22px] mb-1">{icon}</div>
-      <div className="text-2xl font-extrabold" style={{ color }}>{val}</div>
-      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">{label}</div>
-      {sub && <div className="text-[11px] text-slate-400 mt-0.5">{sub}</div>}
-    </Card>
-  );
+  const generateWeeklyCoordinatorReport = () => {
+    const weekData = tasks.filter(t => currentWeekDates.includes(t.date));
+    const byCoord = new Map();
+    weekData.forEach(t => {
+      const cName = t.coordinatorName || 'Sin Asignar';
+      if (!byCoord.has(cName)) byCoord.set(cName, { name: cName, wip: 0, done: 0, total: 0, est: 0, act: 0 });
+      const c = byCoord.get(cName);
+      c.total++;
+      if (t.status === 'completed') c.done++;
+      if (t.status === 'in_progress') c.wip++;
+      c.est += t.estimatedHours;
+      if (t.actualHours) c.act += t.actualHours;
+    });
+    
+    const rows = Array.from(byCoord.values()).map(c => ({
+      Coordinador: c.name,
+      'Actividades Totales': c.total,
+      'En Curso': c.wip,
+      'Completadas': c.done,
+      'Horas Estimadas': c.est,
+      'Horas Reales': c.act,
+      'Eficiencia %': c.act > 0 ? Math.round((c.est / c.act) * 100) : 'N/A'
+    }));
+    downloadCSV(rows, 'reporte_semanal_coordinadores.csv');
+  };
+
+  const generateIndividualReport = () => {
+    if (!selectedCoordReport) return;
+    const userName = coordinatorMap.get(selectedCoordReport) || "Coordinador";
+    const userTasks = tasks.filter(t => t.userId === selectedCoordReport);
+    const rows = userTasks.map(t => ({
+      Fecha: t.date,
+      Proyecto: t.project,
+      Actividad: t.activity,
+      Esfuerzo: t.effort,
+      Estado: t.status === 'completed' ? 'Completada' : t.status === 'in_progress' ? 'En Curso' : 'Pendiente',
+      'Horas Estimadas': t.estimatedHours,
+      'Horas Reales': t.actualHours || 'N/A'
+    }));
+    downloadCSV(rows, `reporte_individual_${userName.replace(/\s+/g, '_').toLowerCase()}.csv`);
+  };
 
   return (
     <div>
@@ -96,6 +144,35 @@ export function LeaderDashboard({ tasks }: LeaderDashboardProps) {
         </div>
       </div>
 
+      <div className="flex flex-col sm:flex-row items-center gap-4 mb-6 bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <button 
+          onClick={generateWeeklyCoordinatorReport}
+          className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 px-4 rounded-lg text-sm whitespace-nowrap transition-colors"
+        >
+          📄 Reporte Semanal Gral.
+        </button>
+        
+        <div className="flex w-full sm:w-auto items-center gap-2 border-l-0 sm:border-l sm:pl-4 border-slate-200">
+          <select 
+            value={selectedCoordReport} 
+            onChange={e => setSelectedCoordReport(e.target.value)}
+            className="border border-slate-200 text-slate-700 text-sm rounded-lg block p-2 outline-none flex-1 focus:border-blue-500 min-w-[200px]"
+          >
+            <option value="">Seleccione coordinador...</option>
+            {Array.from(coordinatorMap.entries()).map(([id, name]) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </select>
+          <button 
+            onClick={generateIndividualReport}
+            disabled={!selectedCoordReport}
+            className="bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-lg text-sm whitespace-nowrap transition-colors"
+          >
+             📥 Descargar Individual
+          </button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-6">
         <GCard icon="📋" label="Total actividades" val={filtered.length} sub={`${filtered.filter(t => t.status === "completed").length} completadas`} />
         <GCard icon="⏱" label="Horas previstas" val={`${gEst}h`} color="#3b82f6" />
@@ -107,18 +184,7 @@ export function LeaderDashboard({ tasks }: LeaderDashboardProps) {
         <Card className="p-5">
           <div className="font-bold text-sm text-slate-900 mb-4">Carga de trabajo por coordinador</div>
           <div className="h-[200px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workloadData} barSize={18}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} />
-                <Legend wrapperStyle={{ fontSize: 12, paddingTop: '10px' }} iconType="circle" />
-                <Bar dataKey="En curso" fill="#3b82f6" radius={[4, 4, 0, 0]} stackId="a" />
-                <Bar dataKey="Pendientes" fill="#e2e8f0" radius={[4, 4, 0, 0]} stackId="a" />
-                <Bar dataKey="Completadas" fill="#10b981" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <WorkloadChart data={workloadData} />
           </div>
         </Card>
         
@@ -131,17 +197,7 @@ export function LeaderDashboard({ tasks }: LeaderDashboardProps) {
             </div>
           ) : (
             <div className="h-[200px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={effData} barSize={18}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: '10px' }} iconType="circle" />
-                  <Bar dataKey="Previsto" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Real" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <EfficiencyChart data={effData} />
             </div>
           )}
         </Card>

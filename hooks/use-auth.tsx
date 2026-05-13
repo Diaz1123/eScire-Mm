@@ -20,6 +20,7 @@ interface AuthContextType {
   loading: boolean;
   signIn: () => Promise<void>;
   logOut: () => Promise<void>;
+  authError: string | null;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -27,11 +28,14 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   signIn: async () => {},
   logOut: async () => {},
+  authError: null,
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
@@ -54,7 +58,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(newUser);
           }
         } catch (error) {
+          console.error("Auth set up error:", error);
+          setLoading(false);
           handleFirestoreError(error, OperationType.GET, 'users');
+          return;
         }
       } else {
         setUser(null);
@@ -66,14 +73,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = async () => {
+    setAuthError(null);
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
     } catch (error: any) {
       console.error('Sign in error:', error);
-      alert(`No pudimos abrir la ventana de Google. 
-      \nSi estás usando la vista previa, puede que el navegador haya bloqueado la ventana emergente. 
-      \nSolución: Haz clic en el ícono de "abrir en nueva pestaña" ⧉ arriba a la derecha en este panel de vista previa e inténtalo desde allí.`);
+      setAuthError('No se pudo abrir la ventana de Google. Si estás usando la vista previa, haz clic en el ícono de "abrir en nueva pestaña" (arriba a la derecha) y vuelve a intentarlo.');
     }
   };
 
@@ -82,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, logOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, logOut, authError }}>
       {children}
     </AuthContext.Provider>
   );
