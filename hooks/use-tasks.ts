@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 import { useAuth, UserRole } from './use-auth';
@@ -9,7 +9,9 @@ import { useAuth, UserRole } from './use-auth';
 export interface Task {
   id: string;
   userId: string;
-  coordinatorName: string;
+  userName: string;
+  team: string;
+  area: string;
   project: string;
   activity: string;
   effort: 'XS' | 'S' | 'M' | 'L' | 'XL';
@@ -67,7 +69,9 @@ export function useTasks() {
       const newTask = {
         ...task,
         userId: user.uid,
-        coordinatorName: user.name,
+        userName: user.name,
+        team: user.team || 'General',
+        area: user.area || 'TI',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };

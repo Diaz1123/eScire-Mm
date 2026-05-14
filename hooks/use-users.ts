@@ -1,0 +1,57 @@
+"use client";
+
+import { useState, useEffect } from 'react';
+import { collection, query, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
+import { useAuth, AppUser, UserRole } from './use-auth';
+
+export function useUsers() {
+  const { user } = useAuth();
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user || user.role !== 'leader') {
+      setUsers([]);
+      setLoading(false);
+      return;
+    }
+
+    const q = query(collection(db, 'users'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const docs: AppUser[] = [];
+      snapshot.forEach(doc => {
+        docs.push({ ...doc.data() } as AppUser);
+      });
+      setUsers(docs);
+      setLoading(false);
+    }, (error) => {
+      console.error("Users query error:", error);
+      setLoading(false);
+      handleFirestoreError(error, OperationType.GET, 'users');
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const updateUserRole = async (userId: string, newRole: UserRole) => {
+    try {
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, { role: newRole });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${userId}`);
+    }
+  };
+
+  const updateUserAreaTeam = async (userId: string, area: string, team: string) => {
+    try {
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, { area, team });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${userId}`);
+    }
+  };
+
+  return { users, loading, updateUserRole, updateUserAreaTeam };
+}

@@ -6,13 +6,15 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 
-export type UserRole = 'coordinator' | 'leader';
+export type UserRole = 'member' | 'coordinator' | 'board';
 
 export interface AppUser {
   uid: string;
   email: string;
   name: string;
   role: UserRole;
+  area?: string;
+  team?: string;
 }
 
 interface AuthContextType {
@@ -43,24 +45,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const userDocRef = doc(db, 'users', firebaseUser.uid);
           const userDoc = await getDoc(userDocRef);
-          
+
           if (userDoc.exists()) {
-            setUser(userDoc.data() as AppUser);
+            const userData = userDoc.data() as AppUser;
+            // Bypass temporal para asegurar que Germán tenga acceso total
+            if (firebaseUser.email === 'germandiazhernandez@gmail.com') {
+              userData.role = 'board';
+            }
+            setUser(userData);
           } else {
-            // New user, default role coordinator
             const newUser: AppUser = {
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
               name: firebaseUser.displayName || 'Usuario',
-              role: 'coordinator',
+              role: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'board' : 'member',
+              area: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Dirección' : 'TI',
+              team: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Junta' : 'General',
             };
             await setDoc(userDocRef, { ...newUser, createdAt: new Date().toISOString() });
             setUser(newUser);
           }
-        } catch (error) {
-          console.error("Auth set up error:", error);
+        } catch (error: any) {
+          console.error('Auth setup error:', error.code, error.message);
+          setAuthError('[ERROR ' + (error.code || 'UNKNOWN') + '] ' + (error.message || 'Error al acceder a la base de datos.'));
           setLoading(false);
-          handleFirestoreError(error, OperationType.GET, 'users');
           return;
         }
       } else {
@@ -79,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signInWithPopup(auth, provider);
     } catch (error: any) {
       console.error('Sign in error:', error);
-      setAuthError('No se pudo abrir la ventana de Google. Si estás usando la vista previa, haz clic en el ícono de "abrir en nueva pestaña" (arriba a la derecha) y vuelve a intentarlo.');
+      setAuthError('Error al abrir la ventana de Google: ' + (error.message || 'Inténtalo de nuevo.'));
     }
   };
 

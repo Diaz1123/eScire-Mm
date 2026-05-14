@@ -4,18 +4,19 @@ import React, { useState } from 'react';
 import { Task } from '@/hooks/use-tasks';
 import { useAuth } from '@/hooks/use-auth';
 import { todayStr, weekDates, EFFORT } from '@/lib/constants';
+import { downloadCSV } from '@/lib/utils';
 import { StatPill } from '@/components/dashboard/StatPill';
 import { TaskForm } from '@/components/tasks/TaskForm';
 import { TaskCard } from '@/components/tasks/TaskCard';
 
-interface CoordinatorPanelProps {
+interface MemberPanelProps {
   tasks: Task[];
-  onAdd: (task: Omit<Task, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'coordinatorName'>) => Promise<void>;
+  onAdd: (task: Omit<Task, 'id' | 'userId' | 'userName' | 'team' | 'area' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdate: (id: string, updates: Partial<Task>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
 
-export function CoordinatorPanel({ tasks, onAdd, onUpdate, onDelete }: CoordinatorPanelProps) {
+export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelProps) {
   const { user } = useAuth();
   const [view, setView] = useState<"today" | "week">("today");
   const [showForm, setShowForm] = useState(false);
@@ -40,13 +41,26 @@ export function CoordinatorPanel({ tasks, onAdd, onUpdate, onDelete }: Coordinat
   
   const eff = stats.act > 0 ? Math.round(stats.est / stats.act * 100) : null;
 
-  const handleAdd = async (taskData: Omit<Task, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'coordinatorName' | 'status' | 'date'>) => {
+  const handleAdd = async (taskData: Omit<Task, 'id' | 'userId' | 'userName' | 'team' | 'area' | 'createdAt' | 'updatedAt' | 'status' | 'date'>) => {
     await onAdd({
       ...taskData,
       status: 'in_progress',
       date: todayStr(),
     });
     setShowForm(false);
+  };
+
+  const handleDownloadReport = () => {
+    const rows = filtered.map(t => ({
+      Fecha: t.date,
+      Proyecto: t.project,
+      Actividad: t.activity,
+      Esfuerzo: t.effort,
+      Estado: t.status === 'completed' ? 'Completada' : t.status === 'in_progress' ? 'En Curso' : 'Pendiente',
+      'Horas Estimadas': t.estimatedHours,
+      'Horas Reales': t.actualHours || 'N/A'
+    }));
+    downloadCSV(rows, `mis_actividades_${view}_${todayStr()}.csv`);
   };
 
   return (
@@ -71,6 +85,12 @@ export function CoordinatorPanel({ tasks, onAdd, onUpdate, onDelete }: Coordinat
               Semana
             </button>
           </div>
+          <button 
+            onClick={handleDownloadReport} 
+            className="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer text-[13px] font-bold hover:bg-slate-50 transition-colors flex items-center gap-2"
+          >
+            📥 Exportar
+          </button>
           <button 
             onClick={() => setShowForm(!showForm)} 
             className="px-4.5 py-2 rounded-lg border-none bg-blue-500 text-white cursor-pointer text-[13px] font-bold hover:bg-blue-600 transition-colors"

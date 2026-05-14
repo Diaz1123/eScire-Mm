@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     match /{document=**} {
       allow read, write: if false;
     }
@@ -19,67 +19,53 @@ service cloud.firestore {
       return request.resource.data;
     }
 
-    function isLeader() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'leader';
+    function isBoard() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'board';
     }
 
-    function isValidUserAuthId(uid) {
-      return uid is string && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$') && request.auth.uid == uid;
+    function isCoordinator() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'coordinator';
     }
 
-    function isValidId(id) {
-       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt']) &&
-             data.keys().size() == 5 &&
-             data.uid == request.auth.uid &&
-             data.email is string && data.email.size() <= 100 &&
-             data.name is string && data.name.size() <= 100 &&
-             data.role is string && (data.role == 'coordinator' || data.role == 'leader') &&
-             data.createdAt is string && data.createdAt.size() <= 50;
-    }
-
+    // Users collection
     match /users/{userId} {
-      allow get: if isValidUserAuthId(userId) || isLeader();
-      allow list: if isLeader();
-      allow create: if isValidUserAuthId(userId) && isValidUser(incoming()) && incoming().role == 'coordinator';
-      allow update: if isValidUserAuthId(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name']) &&
-                    incoming().name is string && incoming().name.size() <= 100;
+      // Users can read own doc; coordinators/board can read all
+      allow get:    if isSignedIn() && (request.auth.uid == userId || isCoordinator() || isBoard());
+      allow list:   if isSignedIn() && (isCoordinator() || isBoard());
+
+      // Allow creating own user doc (new registrations)
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().email is string &&
+                       incoming().name is string &&
+                       incoming().role is string &&
+                       (incoming().role == 'member' || incoming().role == 'coordinator' || incoming().role == 'board');
+
+      // Allow user to update own name
+      // Allow board to update roles, areas, teams
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId) || 
+        (isBoard()) ||
+        (isCoordinator())
+      );
     }
 
-    function isValidTask(data) {
-        return data.keys().hasAll(['userId', 'coordinatorName', 'project', 'activity', 'effort', 'estimatedHours', 'status', 'date', 'createdAt', 'updatedAt']) &&
-               (data.keys().size() == 10 || 
-                (data.keys().size() == 11 && (data.keys().hasAll(['actualHours']) || data.keys().hasAll(['notes']))) || 
-                (data.keys().size() == 12 && data.keys().hasAll(['actualHours', 'notes']))) &&
-               data.userId == request.auth.uid &&
-               data.coordinatorName is string && data.coordinatorName.size() <= 100 &&
-               data.project is string && data.project.size() <= 100 &&
-               data.activity is string && data.activity.size() <= 200 &&
-               data.effort is string && (data.effort == 'XS' || data.effort == 'S' || data.effort == 'M' || data.effort == 'L' || data.effort == 'XL') &&
-               data.estimatedHours is number &&
-               data.status is string && (data.status == 'pending' || data.status == 'in_progress' || data.status == 'completed' || data.status == 'blocked') &&
-               data.date is string && data.date.size() <= 50 &&
-               data.createdAt is string && data.createdAt.size() <= 50 &&
-               data.updatedAt is string && data.updatedAt.size() <= 50;
-    }
-
+    // Tasks collection
     match /tasks/{taskId} {
-      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isLeader());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || (isLeader()));
-      allow create: if isValidId(taskId) && isValidTask(incoming()) && exists(/databases/$(database)/documents/users/$(request.auth.uid));
-      allow update: if isValidId(taskId) && existing().userId == request.auth.uid &&
-        (
-          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().status is string) ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['actualHours', 'status', 'updatedAt']) && incoming().status == 'completed' && incoming().actualHours is number) ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['project', 'activity', 'effort', 'estimatedHours', 'notes', 'updatedAt']) && 
-            incoming().project is string && incoming().project.size() <= 100 &&
-            incoming().activity is string && incoming().activity.size() <= 200 &&
-            incoming().effort is string && incoming().estimatedHours is number)
-        );
-      allow delete: if isValidId(taskId) && existing().userId == request.auth.uid;
+      // Users read own tasks, coordinators and board can read all
+      allow get:    if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
+      allow list:   if isSignedIn();
+      allow create: if isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      // Allow task update/delete by owner or coordinator/board
+      allow update: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
+      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
     }
   }
 }

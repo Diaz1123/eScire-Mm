@@ -6,6 +6,7 @@ import { Pill } from '@/components/ui/Pill';
 import { Badge } from '@/components/ui/Badge';
 import { STATUS } from '@/lib/constants';
 import { Task } from '@/hooks/use-tasks';
+import { TaskForm } from './TaskForm';
 
 interface TaskCardProps {
   task: Task;
@@ -15,16 +16,49 @@ interface TaskCardProps {
 
 export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
   const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [hrs, setHrs] = useState(task.actualHours?.toString() || "");
 
-  const logTime = () => { 
-    if(!hrs) return; 
-    onUpdate(task.id, { actualHours: parseFloat(hrs), status: "completed" }); 
-    setLogging(false); 
+  const logTime = () => {
+    if (!hrs) return;
+    onUpdate(task.id, { actualHours: parseFloat(hrs), status: "completed" });
+    setLogging(false);
+  };
+
+  const handleEdit = (data: Omit<Task, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'coordinatorName'>) => {
+    onUpdate(task.id, {
+      project: data.project,
+      activity: data.activity,
+      effort: data.effort,
+      estimatedHours: data.estimatedHours,
+      notes: data.notes,
+    });
+    setEditing(false);
+  };
+
+  const handleDelete = () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      setTimeout(() => setConfirmDelete(false), 3000);
+      return;
+    }
+    onDelete(task.id);
   };
 
   const eff = task.actualHours ? Math.round(task.estimatedHours / task.actualHours * 100) : null;
   const effColor = eff ? (eff >= 100 ? "#10b981" : "#ef4444") : null;
+
+  if (editing) {
+    return (
+      <TaskForm
+        onSubmit={handleEdit}
+        onCancel={() => setEditing(false)}
+        initialData={task}
+        isEditing
+      />
+    );
+  }
 
   return (
     <Card className="p-4 mb-2.5">
@@ -48,9 +82,9 @@ export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
           {task.status !== "completed" && (
             <div className="flex gap-1 flex-wrap sm:justify-end">
               {Object.entries(STATUS).filter(([s]) => s !== task.status && s !== "completed").map(([s, cfg]) => (
-                <button 
-                  key={s} 
-                  onClick={() => onUpdate(task.id, { status: s as any })} 
+                <button
+                  key={s}
+                  onClick={() => onUpdate(task.id, { status: s as any })}
                   style={{ border: `1px solid ${cfg.color}44`, color: cfg.color }}
                   className="px-2 py-0.5 text-[11px] rounded-md bg-white cursor-pointer hover:bg-slate-50 transition-colors"
                 >
@@ -60,19 +94,29 @@ export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
             </div>
           )}
           <div className="flex gap-1">
+            <button
+              onClick={() => setEditing(true)}
+              className="px-2.5 py-1 text-[11px] rounded-md border border-slate-200 bg-white text-slate-500 cursor-pointer font-bold hover:bg-slate-50 transition-colors"
+            >
+              ✏️ Editar
+            </button>
             {task.status !== "completed" && (
-              <button 
-                onClick={() => setLogging(!logging)} 
+              <button
+                onClick={() => setLogging(!logging)}
                 className="px-2.5 py-1 text-[11px] rounded-md border border-blue-500 bg-blue-50 text-blue-500 cursor-pointer font-bold hover:bg-blue-100 transition-colors"
               >
                 ⏱ Registrar
               </button>
             )}
-            <button 
-              onClick={() => onDelete(task.id)} 
-              className="px-2 py-1 text-[11px] rounded-md border border-red-200 bg-red-50 text-red-500 cursor-pointer hover:bg-red-100 transition-colors"
+            <button
+              onClick={handleDelete}
+              className={`px-2 py-1 text-[11px] rounded-md border cursor-pointer transition-colors ${
+                confirmDelete
+                  ? 'border-red-500 bg-red-500 text-white font-bold hover:bg-red-600'
+                  : 'border-red-200 bg-red-50 text-red-500 hover:bg-red-100'
+              }`}
             >
-              ✕
+              {confirmDelete ? '¿Seguro? Clic para confirmar' : '✕'}
             </button>
           </div>
         </div>
@@ -80,16 +124,16 @@ export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
       {logging && (
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2">
           <span className="text-[13px] text-slate-500">Tiempo real (h):</span>
-          <input 
-            type="number" 
-            min="0.5" 
-            step="0.5" 
-            value={hrs} 
-            onChange={e => setHrs(e.target.value)} 
-            className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[13px] outline-none focus:border-green-500" 
+          <input
+            type="number"
+            min="0.5"
+            step="0.5"
+            value={hrs}
+            onChange={e => setHrs(e.target.value)}
+            className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[13px] outline-none focus:border-green-500"
           />
-          <button 
-            onClick={logTime} 
+          <button
+            onClick={logTime}
             className="px-3.5 py-1.5 rounded-lg border-none bg-green-500 text-white cursor-pointer text-[13px] font-bold hover:bg-green-600 transition-colors"
           >
             ✓ Confirmar
