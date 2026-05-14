@@ -1,11 +1,28 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { useUsers } from '@/hooks/use-users';
 
 export function UsersManagement() {
-  const { users, loading, updateUserRole, updateUserAreaTeam } = useUsers();
+  const { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator } = useUsers();
+  const [search, setSearch] = useState('');
+
+  const coordinators = useMemo(
+    () => users.filter(u => u.role === 'coordinator' || u.role === 'board'),
+    [users]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(u =>
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.area || '').toLowerCase().includes(q) ||
+      (u.team || '').toLowerCase().includes(q)
+    );
+  }, [users, search]);
 
   if (loading) {
     return <div className="text-sm text-slate-400 p-4">Cargando usuarios...</div>;
@@ -13,8 +30,17 @@ export function UsersManagement() {
 
   return (
     <Card className="p-5 mt-6 border-blue-100 bg-blue-50/30">
-      <div className="font-bold text-[15px] text-slate-900 mb-4 flex items-center gap-2">
-        <span>👑</span> Gestión Organizacional (Usuarios, Roles y Equipos)
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+        <div className="font-bold text-[15px] text-slate-900 flex items-center gap-2">
+          <span>👑</span> Gestión Organizacional (Usuarios, Roles, Equipos y Coordinadores)
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Buscar por nombre, email, área o equipo…"
+          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-[12px] outline-none focus:border-blue-500 min-w-[260px]"
+        />
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[13px] text-left">
@@ -24,41 +50,58 @@ export function UsersManagement() {
               <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Email</th>
               <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Área</th>
               <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Equipo</th>
-              <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Rol Actual</th>
+              <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Coordinador</th>
+              <th className="px-3.5 py-2.5 font-bold text-slate-500 text-[11px] uppercase tracking-wider">Rol</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u, i) => (
+            {filtered.map((u, i) => (
               <tr key={u.uid} className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}>
                 <td className="px-3.5 py-2.5 font-semibold text-slate-900">{u.name}</td>
                 <td className="px-3.5 py-2.5 text-slate-500">{u.email}</td>
                 <td className="px-3.5 py-2.5">
-                  <input 
-                    type="text" 
-                    defaultValue={u.area || 'TI'} 
+                  <input
+                    type="text"
+                    defaultValue={u.area || 'TI'}
                     onBlur={(e) => {
                       if (e.target.value !== u.area) updateUserAreaTeam(u.uid, e.target.value, u.team || 'General');
                     }}
-                    className="border border-slate-200 rounded px-2 py-1 w-24 text-xs outline-none focus:border-blue-500"
+                    className="border border-slate-200 rounded px-2 py-1 w-24 text-xs outline-none focus:border-blue-500 bg-white"
                   />
                 </td>
                 <td className="px-3.5 py-2.5">
-                  <input 
-                    type="text" 
-                    defaultValue={u.team || 'General'} 
+                  <input
+                    type="text"
+                    defaultValue={u.team || 'General'}
                     onBlur={(e) => {
                       if (e.target.value !== u.team) updateUserAreaTeam(u.uid, u.area || 'TI', e.target.value);
                     }}
-                    className="border border-slate-200 rounded px-2 py-1 w-32 text-xs outline-none focus:border-blue-500"
+                    className="border border-slate-200 rounded px-2 py-1 w-32 text-xs outline-none focus:border-blue-500 bg-white"
                   />
                 </td>
                 <td className="px-3.5 py-2.5">
-                  <select 
+                  <select
+                    value={u.coordinatorId || ''}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      const c = coordinators.find(x => x.uid === id);
+                      if (c) updateUserCoordinator(u.uid, c.uid, c.name);
+                    }}
+                    className="border border-slate-200 text-slate-700 text-[12px] rounded-md p-1 outline-none focus:border-blue-500 bg-white max-w-[180px]"
+                  >
+                    <option value="">— Sin coordinador —</option>
+                    {coordinators
+                      .filter(c => c.uid !== u.uid)
+                      .map(c => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                  </select>
+                </td>
+                <td className="px-3.5 py-2.5">
+                  <select
                     value={u.role}
                     onChange={(e) => updateUserRole(u.uid, e.target.value as any)}
-                    className={`border border-slate-200 text-slate-700 text-[12px] font-bold rounded-md p-1 outline-none focus:border-blue-500 ${
-                      u.role === 'board' ? 'bg-purple-100 text-purple-700' : 
-                      u.role === 'coordinator' ? 'bg-blue-100 text-blue-700' : 
+                    className={`border border-slate-200 text-[12px] font-bold rounded-md p-1 outline-none focus:border-blue-500 ${
+                      u.role === 'board' ? 'bg-purple-100 text-purple-700' :
+                      u.role === 'coordinator' ? 'bg-blue-100 text-blue-700' :
                       'bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -69,6 +112,9 @@ export function UsersManagement() {
                 </td>
               </tr>
             ))}
+            {filtered.length === 0 && (
+              <tr><td colSpan={6} className="px-3.5 py-6 text-center text-slate-400">Sin resultados</td></tr>
+            )}
           </tbody>
         </table>
       </div>

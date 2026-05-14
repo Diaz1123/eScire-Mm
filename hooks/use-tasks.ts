@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
-import { useAuth, UserRole } from './use-auth';
+import { useAuth } from './use-auth';
 
 export interface Task {
   id: string;
@@ -20,6 +20,8 @@ export interface Task {
   status: 'pending' | 'in_progress' | 'completed' | 'blocked';
   date: string;
   notes?: string;
+  coordinatorId?: string;
+  coordinatorName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,8 +41,11 @@ export function useTasks() {
     }
 
     let q;
-    if (user.role === 'leader') {
-      // Leaders can see all tasks. The list rule needs to allow it.
+    if (user.role === 'board') {
+      q = query(collection(db, 'tasks'));
+    } else if (user.role === 'coordinator') {
+      // Coordinators see all tasks; filtering by their members is done client-side
+      // to support tasks created before coordinatorId was tracked (legacy team fallback).
       q = query(collection(db, 'tasks'));
     } else {
       q = query(collection(db, 'tasks'), where('userId', '==', user.uid));
@@ -62,20 +67,25 @@ export function useTasks() {
     return () => unsubscribe();
   }, [user]);
 
-  const addTask = async (task: Omit<Task, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'coordinatorName'>) => {
+  const addTask = async (task: Omit<Task, 'id' | 'userId' | 'userName' | 'team' | 'area' | 'coordinatorId' | 'coordinatorName' | 'createdAt' | 'updatedAt'>) => {
     if (!user) return;
     try {
       const newTaskRef = doc(collection(db, 'tasks'));
-      const newTask = {
+      const newTask: Omit<Task, 'id'> = {
         ...task,
         userId: user.uid,
         userName: user.name,
         team: user.team || 'General',
         area: user.area || 'TI',
+        coordinatorId: user.coordinatorId,
+        coordinatorName: user.coordinatorName,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      await setDoc(newTaskRef, newTask);
+      // Firestore rejects undefined values; strip them.
+      const sanitized: Record<string, unknown> = {};
+      Object.entries(newTask).forEach(([k, v]) => { if (v !== undefined) sanitized[k] = v; });
+      await setDoc(newTaskRef, sanitized);
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, 'tasks');
     }
@@ -84,10 +94,9 @@ export function useTasks() {
   const updateTask = async (taskId: string, updates: Partial<Task>) => {
     try {
       const taskRef = doc(db, 'tasks', taskId);
-      await updateDoc(taskRef, {
-        ...updates,
-        updatedAt: new Date().toISOString()
-      });
+      const sanitized: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      Object.entries(updates).forEach(([k, v]) => { if (v !== undefined) sanitized[k] = v; });
+      await updateDoc(taskRef, sanitized);
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `tasks/${taskId}`);
     }

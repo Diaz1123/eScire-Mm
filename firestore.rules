@@ -33,9 +33,12 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      // Users can read own doc; coordinators/board can read all
-      allow get:    if isSignedIn() && (request.auth.uid == userId || isCoordinator() || isBoard());
-      allow list:   if isSignedIn() && (isCoordinator() || isBoard());
+      // Any signed-in user may read individual users / list users.
+      // This is required so members can pick their coordinator from the list,
+      // and so coordinators can see their team members' names. The user docs
+      // do not contain sensitive PII (only name, email, role, area, team).
+      allow get:    if isSignedIn();
+      allow list:   if isSignedIn();
 
       // Allow creating own user doc (new registrations)
       allow create: if isSignedIn() &&
@@ -46,10 +49,10 @@ service cloud.firestore {
                        incoming().role is string &&
                        (incoming().role == 'member' || incoming().role == 'coordinator' || incoming().role == 'board');
 
-      // Allow user to update own name
-      // Allow board to update roles, areas, teams
+      // Members can update their own profile (name, coordinator selection, etc.)
+      // Coordinators and board members can update any user (role/area/team).
       allow update: if isSignedIn() && (
-        (request.auth.uid == userId) || 
+        (request.auth.uid == userId) ||
         (isBoard()) ||
         (isCoordinator())
       );
@@ -57,13 +60,12 @@ service cloud.firestore {
 
     // Tasks collection
     match /tasks/{taskId} {
-      // Users read own tasks, coordinators and board can read all
+      // Members read own tasks; coordinators and board can read all.
       allow get:    if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
       allow list:   if isSignedIn();
       allow create: if isSignedIn() &&
                        incoming().userId == request.auth.uid &&
                        exists(/databases/$(database)/documents/users/$(request.auth.uid));
-      // Allow task update/delete by owner or coordinator/board
       allow update: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
       allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
     }

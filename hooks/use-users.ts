@@ -12,7 +12,7 @@ export function useUsers() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || user.role !== 'leader') {
+    if (!user) {
       setUsers([]);
       setLoading(false);
       return;
@@ -53,5 +53,14 @@ export function useUsers() {
     }
   };
 
-  return { users, loading, updateUserRole, updateUserAreaTeam };
+  const updateUserCoordinator = async (userId: string, coordinatorId: string, coordinatorName: string) => {
+    try {
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, { coordinatorId, coordinatorName });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${userId}`);
+    }
+  };
+
+  return { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator };
 }

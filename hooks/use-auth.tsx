@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 
@@ -15,6 +15,8 @@ export interface AppUser {
   role: UserRole;
   area?: string;
   team?: string;
+  coordinatorId?: string;
+  coordinatorName?: string;
 }
 
 interface AuthContextType {
@@ -36,48 +38,67 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
-
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
-      if (firebaseUser) {
-        try {
-          const userDocRef = doc(db, 'users', firebaseUser.uid);
-          const userDoc = await getDoc(userDocRef);
+    let userDocUnsub: Unsubscribe | null = null;
 
-          if (userDoc.exists()) {
-            const userData = userDoc.data() as AppUser;
-            // Bypass temporal para asegurar que Germán tenga acceso total
-            if (firebaseUser.email === 'germandiazhernandez@gmail.com') {
-              userData.role = 'board';
-            }
-            setUser(userData);
-          } else {
-            const newUser: AppUser = {
-              uid: firebaseUser.uid,
-              email: firebaseUser.email || '',
-              name: firebaseUser.displayName || 'Usuario',
-              role: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'board' : 'member',
-              area: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Dirección' : 'TI',
-              team: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Junta' : 'General',
-            };
-            await setDoc(userDocRef, { ...newUser, createdAt: new Date().toISOString() });
-            setUser(newUser);
-          }
-        } catch (error: any) {
-          console.error('Auth setup error:', error.code, error.message);
-          setAuthError('[ERROR ' + (error.code || 'UNKNOWN') + '] ' + (error.message || 'Error al acceder a la base de datos.'));
-          setLoading(false);
-          return;
-        }
-      } else {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+      // Tear down any previous user-doc subscription whenever auth changes.
+      if (userDocUnsub) { userDocUnsub(); userDocUnsub = null; }
+
+      if (!firebaseUser) {
         setUser(null);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      try {
+        const userDocRef = doc(db, 'users', firebaseUser.uid);
+        const initialDoc = await getDoc(userDocRef);
+
+        if (!initialDoc.exists()) {
+          const newUser: AppUser = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || 'Usuario',
+            role: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'board' : 'member',
+            area: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Dirección' : 'TI',
+            team: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Junta' : 'General',
+          };
+          await setDoc(userDocRef, { ...newUser, createdAt: new Date().toISOString() });
+        }
+
+        // Subscribe to live updates of the user doc so that role / coordinator
+        // changes propagate to the UI immediately.
+        userDocUnsub = onSnapshot(userDocRef, (snap) => {
+          if (!snap.exists()) {
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+          const data = snap.data() as AppUser;
+          if (firebaseUser.email === 'germandiazhernandez@gmail.com') {
+            data.role = 'board';
+          }
+          setUser(data);
+          setLoading(false);
+        }, (error) => {
+          console.error('User doc snapshot error:', error);
+          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
+          setLoading(false);
+        });
+      } catch (error: any) {
+        console.error('Auth setup error:', error.code, error.message);
+        setAuthError('[ERROR ' + (error.code || 'UNKNOWN') + '] ' + (error.message || 'Error al acceder a la base de datos.'));
+        setLoading(false);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      if (userDocUnsub) userDocUnsub();
+      unsubscribe();
+    };
   }, []);
 
   const signIn = async () => {

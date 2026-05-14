@@ -12,9 +12,10 @@ interface TaskCardProps {
   task: Task;
   onUpdate: (id: string, updates: Partial<Task>) => void;
   onDelete: (id: string) => void;
+  projectSuggestions?: string[];
 }
 
-export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
+export function TaskCard({ task, onUpdate, onDelete, projectSuggestions = [] }: TaskCardProps) {
   const [logging, setLogging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -26,13 +27,15 @@ export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
     setLogging(false);
   };
 
-  const handleEdit = (data: Omit<Task, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'coordinatorName'>) => {
+  const handleEdit = (data: Omit<Task, 'id' | 'userId' | 'userName' | 'team' | 'area' | 'coordinatorId' | 'coordinatorName' | 'createdAt' | 'updatedAt'>) => {
     onUpdate(task.id, {
       project: data.project,
       activity: data.activity,
       effort: data.effort,
       estimatedHours: data.estimatedHours,
       notes: data.notes,
+      date: data.date,
+      status: data.status,
     });
     setEditing(false);
   };
@@ -56,6 +59,7 @@ export function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
         onCancel={() => setEditing(false)}
         initialData={task}
         isEditing
+        projectSuggestions={projectSuggestions}
       />
     );
   }
