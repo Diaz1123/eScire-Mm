@@ -26,7 +26,13 @@ export function TaskForm({
   projectSuggestions = [],
   hideStatus,
 }: TaskFormProps) {
+  const TIPOS_PROYECTO = ['DSpace', 'OJS', 'IA', 'Vufind', 'Ktheia', 'Sourcelink', 'Desarrollo', 'Cursos', 'Consultoría'];
+
   const [f, setF] = useState({
+    pais: (initialData?.pais || '') as 'España' | 'México' | '',
+    institucion: initialData?.institucion || '',
+    tipoProyecto: initialData?.tipoProyecto || '',
+    tipoServicio: (initialData?.tipoServicio || '') as 'Implementación' | 'Soporte' | '',
     project: initialData?.project || "",
     activity: initialData?.activity || "",
     effort: (initialData?.effort || "M") as keyof typeof EFFORT,
@@ -47,6 +53,10 @@ export function TaskForm({
     if (errs.project || errs.activity || errs.estimatedHours) return;
 
     onSubmit({
+      ...(f.pais ? { pais: f.pais } : {}),
+      ...(f.institucion.trim() ? { institucion: f.institucion.trim() } : {}),
+      ...(f.tipoProyecto ? { tipoProyecto: f.tipoProyecto } : {}),
+      ...(f.tipoServicio ? { tipoServicio: f.tipoServicio } : {}),
       project: f.project.trim(),
       activity: f.activity.trim(),
       effort: f.effort,
@@ -71,6 +81,50 @@ export function TaskForm({
         {isEditing ? "✏️ Editar actividad" : "➕ Nueva actividad"}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className={labelClass}>País</label>
+          <select
+            className={inputClass()}
+            value={f.pais}
+            onChange={e => setF({ ...f, pais: e.target.value as 'España' | 'México' | '' })}
+          >
+            <option value="">— Selecciona país —</option>
+            <option value="España">🇪🇸 España</option>
+            <option value="México">🇲🇽 México</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelClass}>Institución</label>
+          <input
+            className={inputClass()}
+            placeholder="Nombre de la institución"
+            value={f.institucion}
+            onChange={e => setF({ ...f, institucion: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className={labelClass}>Tipo de proyecto</label>
+          <select
+            className={inputClass()}
+            value={f.tipoProyecto}
+            onChange={e => setF({ ...f, tipoProyecto: e.target.value })}
+          >
+            <option value="">— Selecciona tipo —</option>
+            {TIPOS_PROYECTO.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={labelClass}>Tipo de servicio</label>
+          <select
+            className={inputClass()}
+            value={f.tipoServicio}
+            onChange={e => setF({ ...f, tipoServicio: e.target.value as 'Implementación' | 'Soporte' | '' })}
+          >
+            <option value="">— Selecciona servicio —</option>
+            <option value="Implementación">Implementación</option>
+            <option value="Soporte">Soporte</option>
+          </select>
+        </div>
         <div>
           <label className={labelClass}>Proyecto *</label>
           <input

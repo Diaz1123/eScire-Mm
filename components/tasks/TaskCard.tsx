@@ -29,6 +29,10 @@ export function TaskCard({ task, onUpdate, onDelete, projectSuggestions = [] }: 
 
   const handleEdit = (data: Omit<Task, 'id' | 'userId' | 'userName' | 'team' | 'area' | 'coordinatorId' | 'coordinatorName' | 'createdAt' | 'updatedAt'>) => {
     onUpdate(task.id, {
+      pais: data.pais,
+      institucion: data.institucion,
+      tipoProyecto: data.tipoProyecto,
+      tipoServicio: data.tipoServicio,
       project: data.project,
       activity: data.activity,
       effort: data.effort,
@@ -72,7 +76,11 @@ export function TaskCard({ task, onUpdate, onDelete, projectSuggestions = [] }: 
             <span className="font-bold text-[13px] text-blue-500">{task.project}</span>
             <Pill size={task.effort} small />
             <Badge status={task.status as keyof typeof STATUS} />
+            {task.pais && <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded font-bold">{task.pais === 'España' ? '🇪🇸' : '🇲🇽'} {task.pais}</span>}
+            {task.tipoProyecto && <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded font-bold">{task.tipoProyecto}</span>}
+            {task.tipoServicio && <span className="text-[10px] px-1.5 py-0.5 bg-purple-50 text-purple-600 rounded font-bold">{task.tipoServicio}</span>}
           </div>
+          {task.institucion && <div className="text-[11px] text-slate-400 mb-1">🏛 {task.institucion}</div>}
           <div className="text-sm text-slate-900 mb-1.5 font-medium">{task.activity}</div>
           <div className="flex gap-4 text-xs text-slate-500 flex-wrap">
             <span>⏱ Previsto: <strong className="text-slate-700">{task.estimatedHours}h</strong></span>

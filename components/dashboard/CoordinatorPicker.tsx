@@ -3,18 +3,11 @@
 import React, { useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/hooks/use-auth';
-import { useCoordinators } from '@/hooks/use-coordinators';
 import { useUsers } from '@/hooks/use-users';
 
-/**
- * Pequeño panel que muestra al miembro quién es su coordinador
- * y le permite declarar / cambiar esta selección.
- * Si todavía no lo declaró, aparece como banner llamando a la acción.
- */
 export function CoordinatorPicker() {
   const { user } = useAuth();
-  const { coordinators, loading } = useCoordinators();
-  const { updateUserCoordinator } = useUsers();
+  const { users, loading, updateUserCoordinator } = useUsers();
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string>(user?.coordinatorId || '');
 
@@ -26,17 +19,18 @@ export function CoordinatorPicker() {
     if (!c) return;
     await updateUserCoordinator(user.uid, c.uid, c.name);
     setEditing(false);
-    // The auth context subscribes to the user doc, so the new coordinator
-    // will reflect automatically on the next snapshot.
   };
 
+  const coordinators = users.filter(u => u.role === 'coordinator' || u.role === 'board');
   const hasCoordinator = Boolean(user.coordinatorId && user.coordinatorName);
   const filteredCoordinators = coordinators.filter(c => c.uid !== user.uid);
 
   return (
     <Card
-      className={`p-4 px-5 mb-4 border-l-4 ${
-        hasCoordinator ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-amber-500 bg-amber-50/40'
+      className={`p-5 mb-4 border-l-4 shadow-sm hover:shadow-md transition-shadow duration-200 ${
+        hasCoordinator
+          ? 'border-l-emerald-500 bg-gradient-to-r from-emerald-50/60 to-white/50 border-emerald-100/80'
+          : 'border-l-amber-500 bg-gradient-to-r from-amber-50/60 to-white/50 border-amber-100/80'
       }`}
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">

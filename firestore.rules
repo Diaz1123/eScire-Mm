@@ -20,9 +20,11 @@ service cloud.firestore {
     }
 
     function isBoard() {
-      return isSignedIn() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'board';
+      return isSignedIn() && (
+        request.auth.token.email == 'germandiazhernandez1123@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'board')
+      );
     }
 
     function isCoordinator() {
@@ -40,14 +42,16 @@ service cloud.firestore {
       allow get:    if isSignedIn();
       allow list:   if isSignedIn();
 
-      // Allow creating own user doc (new registrations)
+      // Allow creating own user doc (new registrations) or board creating coordinator placeholders.
       allow create: if isSignedIn() &&
-                       request.auth.uid == userId &&
-                       incoming().uid == request.auth.uid &&
                        incoming().email is string &&
                        incoming().name is string &&
                        incoming().role is string &&
-                       (incoming().role == 'member' || incoming().role == 'coordinator' || incoming().role == 'board');
+                       (incoming().role == 'member' || incoming().role == 'coordinator' || incoming().role == 'board') &&
+                       (
+                         (request.auth.uid == userId && incoming().uid == request.auth.uid) ||
+                         isBoard()
+                       );
 
       // Members can update their own profile (name, coordinator selection, etc.)
       // Coordinators and board members can update any user (role/area/team).

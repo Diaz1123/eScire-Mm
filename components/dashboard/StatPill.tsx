@@ -14,7 +14,7 @@ interface StatPillProps {
 
 export function StatPill({ label, val, sub, color = "#0f172a", icon, large, className }: StatPillProps) {
   return (
-    <Card className={cn(`flex-1 min-w-0 ${large ? 'p-4 px-5' : 'py-3.5 px-4.5'}`, className)}>
+    <Card className={cn(`flex-1 min-w-0 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 cursor-default ${large ? 'p-4 px-5' : 'py-3.5 px-4.5'}`, className)}>
       {icon && <div className="text-[22px] mb-1">{icon}</div>}
       <div className={`font-extrabold ${large ? 'text-2xl' : 'text-[22px]'}`} style={{ color }}>
         {val}

@@ -26,8 +26,6 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [showForm, setShowForm] = useState(false);
 
-  if (!user) return null;
-
   const myTasks = tasks;
 
   // Project list from the user's own history (autocomplete + filter).
@@ -35,6 +33,8 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
     () => Array.from(new Set(myTasks.map(t => t.project).filter(Boolean))).sort(),
     [myTasks]
   );
+
+  if (!user) return null;
 
   const currentWeekDates = weekDates();
   const filtered = myTasks.filter(t => {
@@ -66,6 +66,10 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
   const handleDownloadReport = () => {
     const rows = filtered.map(t => ({
       Fecha: t.date,
+      País: t.pais || '',
+      Institución: t.institucion || '',
+      'Tipo Proyecto': t.tipoProyecto || '',
+      'Tipo Servicio': t.tipoServicio || '',
       Proyecto: t.project,
       Actividad: t.activity,
       Esfuerzo: t.effort,
@@ -77,7 +81,7 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
     downloadCSV(rows, `mis_actividades_${view}_${todayStr()}.csv`);
   };
 
-  const canCreate = Boolean(user.coordinatorId);
+  const canCreate = user.role === 'board' || user.role === 'coordinator' || Boolean(user.coordinatorId);
 
   return (
     <div>
@@ -89,12 +93,12 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <div className="flex bg-slate-100 rounded-lg p-1">
+          <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 shadow-inner">
             {(['today', 'week', 'all'] as View[]).map(v => (
               <button
                 key={v}
                 onClick={() => setView(v)}
-                className={`px-3.5 py-1.5 rounded-md text-[13px] font-bold transition-all ${view === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-bold transition-all ${view === v ? 'bg-white text-slate-900 shadow-md ring-1 ring-slate-200/60' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'}`}
               >
                 {v === 'today' ? 'Hoy' : v === 'week' ? 'Semana' : 'Todo'}
               </button>
@@ -102,7 +106,7 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
           </div>
           <button
             onClick={handleDownloadReport}
-            className="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer text-[13px] font-bold hover:bg-slate-50 transition-colors flex items-center gap-2"
+            className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer text-[13px] font-semibold hover:bg-slate-50 hover:border-slate-300 transition-all duration-150 flex items-center gap-2 shadow-sm hover:shadow-md"
           >
             📥 Exportar
           </button>
@@ -110,34 +114,34 @@ export function MemberPanel({ tasks, onAdd, onUpdate, onDelete }: MemberPanelPro
             onClick={() => setShowForm(!showForm)}
             disabled={!canCreate}
             title={canCreate ? '' : 'Declara primero a tu coordinador'}
-            className="px-4 py-2 rounded-lg border-none bg-blue-500 disabled:bg-slate-300 disabled:cursor-not-allowed text-white cursor-pointer text-[13px] font-bold hover:bg-blue-600 transition-colors"
+            className="px-5 py-2.5 rounded-xl border-none bg-gradient-to-r from-blue-500 to-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white cursor-pointer text-[13px] font-bold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:-translate-y-px active:translate-y-0"
           >
             + Nueva actividad
           </button>
         </div>
       </div>
 
-      <CoordinatorPicker />
+      {user.role === 'member' && <CoordinatorPicker />}
 
       {/* Filtros adicionales: proyecto y estado */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
-        <div className="bg-white p-3 rounded-xl border border-slate-200">
-          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Filtrar por proyecto</label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.12em] mb-1.5 block">Filtrar por proyecto</label>
           <select
             value={projectFilter}
             onChange={e => setProjectFilter(e.target.value)}
-            className="w-full mt-1 text-sm border-none bg-slate-50 rounded-lg p-2 outline-none"
+            className="w-full text-[13px] text-slate-700 font-medium border-none bg-slate-50 rounded-xl p-2.5 outline-none cursor-pointer"
           >
             <option value="all">Todos los proyectos</option>
             {projectList.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
-        <div className="bg-white p-3 rounded-xl border border-slate-200">
-          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Filtrar por estado</label>
+        <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.12em] mb-1.5 block">Filtrar por estado</label>
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
-            className="w-full mt-1 text-sm border-none bg-slate-50 rounded-lg p-2 outline-none"
+            className="w-full text-[13px] text-slate-700 font-medium border-none bg-slate-50 rounded-xl p-2.5 outline-none cursor-pointer"
           >
             <option value="all">Todos los estados</option>
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}

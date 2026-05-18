@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 
@@ -62,9 +62,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             uid: firebaseUser.uid,
             email: firebaseUser.email || '',
             name: firebaseUser.displayName || 'Usuario',
-            role: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'board' : 'member',
-            area: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Dirección' : 'TI',
-            team: firebaseUser.email === 'germandiazhernandez@gmail.com' ? 'Junta' : 'General',
+            role: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'board' : 'member',
+            area: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'Dirección' : 'TI',
+            team: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'Junta' : 'General',
           };
           await setDoc(userDocRef, { ...newUser, createdAt: new Date().toISOString() });
         }
@@ -78,7 +78,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return;
           }
           const data = snap.data() as AppUser;
-          if (firebaseUser.email === 'germandiazhernandez@gmail.com') {
+          if (firebaseUser.email === 'germandiazhernandez1123@gmail.com') {
+            if (data.role !== 'board') {
+              updateDoc(userDocRef, { role: 'board', area: 'Dirección', team: 'Junta' }).catch(() => {});
+            }
             data.role = 'board';
           }
           setUser(data);

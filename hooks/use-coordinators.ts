@@ -16,7 +16,7 @@ export function useCoordinators() {
 
   useEffect(() => {
     if (!user) {
-      setCoordinators([]);
+      setCoordinators([]); // eslint-disable-line react-hooks/set-state-in-effect
       setLoading(false);
       return;
     }

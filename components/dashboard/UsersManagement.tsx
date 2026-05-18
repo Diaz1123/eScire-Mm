@@ -1,12 +1,53 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/Card';
 import { useUsers } from '@/hooks/use-users';
 
+const COORDINADORES_SEED = [
+  'Denisse Parra',
+  'Olivia Flores',
+  'Epsom Segura',
+  'Susana Luna',
+  'Manuel Hernández',
+  'Germán Díaz',
+];
+
 export function UsersManagement() {
-  const { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator } = useUsers();
+  const { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator, createCoordinator } = useUsers();
   const [search, setSearch] = useState('');
+  const [seeding, setSeeding] = useState(false);
+  const [seedMsg, setSeedMsg] = useState<string | null>(null);
+
+  const existingUids = useMemo(() => new Set(users.map(u => u.uid)), [users]);
+  const autoSeeded = useRef(false);
+
+  const seedCoordinators = async () => {
+    setSeeding(true);
+    setSeedMsg(null);
+    let added = 0;
+    for (const name of COORDINADORES_SEED) {
+      const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '_');
+      const uid = `coord_${slug}`;
+      if (!existingUids.has(uid)) {
+        await createCoordinator(name);
+        added++;
+      }
+    }
+    setSeeding(false);
+    setSeedMsg(added > 0 ? `✅ ${added} coordinador${added !== 1 ? 'es' : ''} cargado${added !== 1 ? 's' : ''} correctamente.` : 'ℹ️ Todos los coordinadores ya existen.');
+  };
+
+  useEffect(() => {
+    if (loading || autoSeeded.current) return;
+    const hasCoordinator = users.some(u => u.role === 'coordinator');
+    if (!hasCoordinator) {
+      autoSeeded.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      seedCoordinators();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, users]);
 
   const coordinators = useMemo(
     () => users.filter(u => u.role === 'coordinator' || u.role === 'board'),
@@ -34,14 +75,26 @@ export function UsersManagement() {
         <div className="font-bold text-[15px] text-slate-900 flex items-center gap-2">
           <span>👑</span> Gestión Organizacional (Usuarios, Roles, Equipos y Coordinadores)
         </div>
-        <input
-          type="search"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar por nombre, email, área o equipo…"
-          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-[12px] outline-none focus:border-blue-500 min-w-[260px]"
-        />
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={seedCoordinators}
+            disabled={seeding}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[12px] font-bold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+          >
+            {seeding ? 'Cargando…' : '⬆️ Cargar coordinadores'}
+          </button>
+          <input
+            type="search"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar por nombre, email, área o equipo…"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-[12px] outline-none focus:border-blue-500 min-w-[260px]"
+          />
+        </div>
       </div>
+      {seedMsg && (
+        <div className="mb-3 px-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[12px] text-slate-700">{seedMsg}</div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[13px] text-left">
           <thead>

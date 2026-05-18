@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 import { useAuth, AppUser, UserRole } from './use-auth';
@@ -13,7 +13,7 @@ export function useUsers() {
 
   useEffect(() => {
     if (!user) {
-      setUsers([]);
+      setUsers([]); // eslint-disable-line react-hooks/set-state-in-effect
       setLoading(false);
       return;
     }
@@ -62,5 +62,25 @@ export function useUsers() {
     }
   };
 
-  return { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator };
+  const createCoordinator = async (name: string) => {
+    const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '_');
+    const uid = `coord_${slug}`;
+    try {
+      const userRef = doc(db, 'users', uid);
+      const newDoc: Record<string, unknown> = {
+        uid,
+        name,
+        email: '',
+        role: 'coordinator',
+        area: 'TI',
+        team: 'General',
+        createdAt: new Date().toISOString(),
+      };
+      await setDoc(userRef, newDoc, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.CREATE, `users/${uid}`);
+    }
+  };
+
+  return { users, loading, updateUserRole, updateUserAreaTeam, updateUserCoordinator, createCoordinator };
 }

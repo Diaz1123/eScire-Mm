@@ -7,7 +7,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { BoardDashboard } from '@/components/dashboard/BoardDashboard';
 
 export default function BoardPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, logOut } = useAuth();
   const { tasks, loading: tasksLoading } = useTasks();
   const router = useRouter();
 
@@ -27,14 +27,14 @@ export default function BoardPage() {
 
   return (
     <div className="max-w-[1200px] mx-auto p-4 sm:p-6 lg:p-8">
-      <header className="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <header className="flex justify-between items-center mb-8 bg-white/80 backdrop-blur-sm p-4 rounded-2xl shadow-md ring-1 ring-slate-200/60 sticky top-4 z-10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-purple-600 text-white rounded-lg flex items-center justify-center font-bold text-xl">
+          <div className="w-11 h-11 bg-purple-600 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-purple-500/30">
             {user.name.charAt(0).toUpperCase()}
           </div>
           <div>
             <div className="font-bold text-slate-900">{user.name}</div>
-            <div className="text-[10px] font-black px-2 py-0.5 bg-purple-50 text-purple-600 rounded-md inline-block mt-1 uppercase tracking-widest border border-purple-100">
+            <div className="text-[9px] font-black px-2.5 py-0.5 bg-gradient-to-r from-purple-50 to-violet-50 text-purple-700 rounded-full inline-block mt-1 uppercase tracking-[0.15em] border border-purple-200/80 shadow-sm">
               Junta Directiva / CEO
             </div>
           </div>
@@ -44,6 +44,12 @@ export default function BoardPage() {
           <button onClick={() => router.push('/member')} className="text-[10px] font-bold text-emerald-500 hover:underline">Ver Vista Miembro</button>
           <button onClick={() => router.push('/')} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors pl-4 border-l border-slate-200">
             Inicio
+          </button>
+          <button
+            onClick={() => { logOut(); router.push('/'); }}
+            className="text-xs font-bold text-red-400 hover:text-red-600 transition-colors pl-4 border-l border-slate-200"
+          >
+            Cerrar sesión
           </button>
         </div>
       </header>

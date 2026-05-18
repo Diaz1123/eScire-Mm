@@ -1,0 +1,62 @@
+{
+  "_meta": {
+    "description": "Backlog de características del proyecto eScire Mm — gestionado por el Agente Líder",
+    "version": "1.0.0",
+    "rules": [
+      "Solo puede existir UNA tarea con status 'in_progress' en cualquier momento.",
+      "La transición de SPEC_READY a APPROVED requiere confirmación explícita del humano.",
+      "El Líder actualiza este archivo; el Implementador y Revisor no lo tocan.",
+      "Los campos 'acceptance_criteria' usan notación EARS (ver specs/requirements.md)."
+    ],
+    "status_flow": "pending → spec_ready → approved → in_progress → review → done",
+    "last_updated": "2026-05-17"
+  },
+  "tasks": [
+    {
+      "id": "F-001",
+      "title": "Harness SDD — Estructura base del arnés",
+      "description": "Crear la estructura completa de archivos del harness SDD: agentes, specs, progress, init.sh y feature_list.json.",
+      "priority": "critical",
+      "status": "done",
+      "approved": true,
+      "created_at": "2026-05-17",
+      "completed_at": "2026-05-17",
+      "acceptance_criteria": [
+        "WHEN se ejecuta init.sh THEN retorna código 0 si el entorno está completo",
+        "WHILE el proyecto está activo THE SYSTEM SHALL mantener exactamente 1 tarea en in_progress",
+        "IF una spec está incompleta THEN el Líder bloquea la transición a in_progress"
+      ],
+      "files_affected": [
+        ".claude/agents/leader.md",
+        ".claude/agents/implementer.md",
+        ".claude/agents/reviewer.md",
+        "CLAUDE.md",
+        "init.sh",
+        "feature_list.json",
+        "specs/requirements.md",
+        "specs/design.md",
+        "specs/tasks.md",
+        "progress/current.md",
+        "progress/history.md"
+      ],
+      "notes": "Tarea fundacional del sistema. Creada automáticamente por el agente Líder."
+    },
+    {
+      "id": "F-002",
+      "title": "[PLANTILLA] Nueva característica",
+      "description": "Descripción funcional clara de qué problema resuelve esta característica para el usuario final.",
+      "priority": "high",
+      "status": "pending",
+      "approved": false,
+      "created_at": "YYYY-MM-DD",
+      "completed_at": null,
+      "acceptance_criteria": [
+        "WHEN [condición de disparo] THEN [comportamiento esperado del sistema]",
+        "IF [condición de error] THEN [comportamiento de manejo de error]",
+        "WHILE [contexto continuo] THE SYSTEM SHALL [comportamiento persistente]"
+      ],
+      "files_affected": [],
+      "notes": "Eliminar esta plantilla al crear la primera tarea real."
+    }
+  ]
+}

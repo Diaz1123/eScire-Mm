@@ -12,6 +12,10 @@ export interface Task {
   userName: string;
   team: string;
   area: string;
+  pais?: 'España' | 'México';
+  institucion?: string;
+  tipoProyecto?: string;
+  tipoServicio?: 'Implementación' | 'Soporte';
   project: string;
   activity: string;
   effort: 'XS' | 'S' | 'M' | 'L' | 'XL';
