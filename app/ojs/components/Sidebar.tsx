@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ExportButton } from './ExportButton';
 
 const NAV_ITEMS = [
   { href: '/ojs/upload',          icon: '⬆',  label: 'Cargar insumos' },
@@ -53,10 +54,15 @@ export function Sidebar() {
         })}
       </nav>
 
+      {/* Export */}
+      <div className="px-3 pb-3 border-t border-slate-700 pt-3">
+        <ExportButton />
+      </div>
+
       {/* Footer */}
       <div className="px-5 py-4 border-t border-slate-700">
         <p className="text-slate-500 text-xs">dPyx by eScire</p>
-        <p className="text-slate-600 text-xs mt-0.5">Auditoría 10 Abr 2025</p>
+        <p className="text-slate-600 text-xs mt-0.5">Auditoría 10 Abr 2026</p>
       </div>
     </aside>
   );
