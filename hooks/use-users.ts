@@ -1,10 +1,44 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
 import { useAuth, AppUser, UserRole } from './use-auth';
+
+// Lista de personas por rol para los selectores de identidad del login.
+// Se usa con el perfil ya autenticado pero antes de seleccionar persona,
+// por eso no depende de `user` como useUsers.
+export function usePeopleByRole(role: UserRole | null) {
+  const [people, setPeople] = useState<AppUser[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!role) {
+      setPeople([]); // eslint-disable-line react-hooks/set-state-in-effect
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const q = query(collection(db, 'users'), where('role', '==', role));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const docs: AppUser[] = [];
+      snapshot.forEach(d => docs.push({ ...d.data() } as AppUser));
+      docs.sort((a, b) => a.name.localeCompare(b.name));
+      setPeople(docs);
+      setLoading(false);
+    }, (error) => {
+      console.error('People query error:', error);
+      handleFirestoreError(error, OperationType.LIST, `users (role=${role})`);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [role]);
+
+  return { people, loading };
+}
 
 export function useUsers() {
   const { user } = useAuth();

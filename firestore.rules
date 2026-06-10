@@ -1,5 +1,8 @@
 rules_version = '2';
 
+// Modelo de acceso: tres cuentas de servicio (una por perfil) protegidas por
+// contraseña. La app nunca muestra estos correos; son credenciales internas.
+// Cualquier otra identidad (Google, registros espontáneos, etc.) se rechaza.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -7,71 +10,64 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
+    function profile() {
+      return request.auth != null ? request.auth.token.email : '';
     }
 
-    function existing() {
-      return resource.data;
+    function isAppProfile() {
+      return profile() in [
+        'member@escire-mm.app',
+        'coordinator@escire-mm.app',
+        'board@escire-mm.app'
+      ];
+    }
+
+    function isBoardProfile() {
+      return profile() == 'board@escire-mm.app';
+    }
+
+    function isCoordProfile() {
+      return profile() in ['coordinator@escire-mm.app', 'board@escire-mm.app'];
     }
 
     function incoming() {
       return request.resource.data;
     }
 
-    function isBoard() {
-      return isSignedIn() && (
-        request.auth.token.email == 'germandiazhernandez1123@gmail.com' ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'board')
-      );
-    }
-
-    function isCoordinator() {
-      return isSignedIn() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'coordinator';
-    }
-
-    // Users collection
+    // Personas de la organización (miembros, coordinadores, junta).
+    // No son cuentas de acceso: son registros de identidad dentro de la app.
     match /users/{userId} {
-      // Any signed-in user may read individual users / list users.
-      // This is required so members can pick their coordinator from the list,
-      // and so coordinators can see their team members' names. The user docs
-      // do not contain sensitive PII (only name, email, role, area, team).
-      allow get:    if isSignedIn();
-      allow list:   if isSignedIn();
+      allow get, list: if isAppProfile();
 
-      // Allow creating own user doc (new registrations) or board creating coordinator placeholders.
-      allow create: if isSignedIn() &&
-                       incoming().email is string &&
-                       incoming().name is string &&
-                       incoming().role is string &&
-                       (incoming().role == 'member' || incoming().role == 'coordinator' || incoming().role == 'board') &&
-                       (
-                         (request.auth.uid == userId && incoming().uid == request.auth.uid) ||
-                         isBoard()
-                       );
+      allow create: if isAppProfile() &&
+                       incoming().uid == userId &&
+                       incoming().name is string && incoming().name.size() > 0 &&
+                       incoming().role in ['member', 'coordinator', 'board'];
 
-      // Members can update their own profile (name, coordinator selection, etc.)
-      // Coordinators and board members can update any user (role/area/team).
-      allow update: if isSignedIn() && (
-        (request.auth.uid == userId) ||
-        (isBoard()) ||
-        (isCoordinator())
-      );
+      // Miembros actualizan su propio registro (declarar coordinador);
+      // coordinación y junta gestionan roles/áreas/equipos.
+      allow update: if isAppProfile();
+
+      allow delete: if isBoardProfile();
     }
 
-    // Tasks collection
+    // Actividades. La pertenencia por persona se gestiona en la app;
+    // borrado masivo reservado a coordinación y junta no es necesario:
+    // los miembros pueden borrar sus propias actividades desde su panel.
     match /tasks/{taskId} {
-      // Members read own tasks; coordinators and board can read all.
-      allow get:    if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
-      allow list:   if isSignedIn();
-      allow create: if isSignedIn() &&
-                       incoming().userId == request.auth.uid &&
-                       exists(/databases/$(database)/documents/users/$(request.auth.uid));
-      allow update: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
-      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isCoordinator() || isBoard());
+      allow get, list: if isAppProfile();
+      allow create: if isAppProfile() &&
+                       incoming().userId is string &&
+                       incoming().project is string &&
+                       incoming().activity is string;
+      allow update: if isAppProfile();
+      allow delete: if isAppProfile();
+    }
+
+    // Reservado para verificaciones de conectividad de la app.
+    match /test/{docId} {
+      allow read: if isAppProfile();
+      allow write: if isCoordProfile();
     }
   }
 }

@@ -13,15 +13,6 @@ import { UsersManagement } from './UsersManagement';
 const WorkloadChart = dynamic(() => import('@/components/dashboard/WorkloadChart'), { ssr: false, loading: () => <div className="flex items-center justify-center h-full text-slate-400 text-sm">Cargando gráfico...</div> });
 const EfficiencyChart = dynamic(() => import('@/components/dashboard/EfficiencyChart'), { ssr: false, loading: () => <div className="flex items-center justify-center h-full text-slate-400 text-sm">Cargando gráfico...</div> });
 
-const COORDINADORES_SEED = [
-  'Denisse Parra',
-  'Olivia Flores',
-  'Epsom Segura',
-  'Susana Luna',
-  'Manuel Hernández',
-  'Germán Díaz',
-];
-
 interface BoardDashboardProps {
   tasks: Task[];
 }
@@ -118,21 +109,7 @@ function MultiSelect({ options, selected, onChange, placeholder }: {
 }
 
 export function BoardDashboard({ tasks }: BoardDashboardProps) {
-  const { users, createCoordinator } = useUsers();
-  const autoSeeded = useRef(false);
-
-  useEffect(() => {
-    if (autoSeeded.current || !users.length) return;
-    const hasCoordinator = users.some(u => u.role === 'coordinator');
-    if (hasCoordinator) { autoSeeded.current = true; return; }
-    autoSeeded.current = true;
-    const existingUids = new Set(users.map(u => u.uid));
-    COORDINADORES_SEED.forEach(name => {
-      const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '_');
-      const uid = `coord_${slug}`;
-      if (!existingUids.has(uid)) createCoordinator(name);
-    });
-  }, [users, createCoordinator]);
+  const { users } = useUsers();
 
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('week');
   const [dateFrom, setDateFrom] = useState('');

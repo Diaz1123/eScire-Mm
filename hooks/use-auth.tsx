@@ -1,12 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import { handleFirestoreError, OperationType } from '@/lib/firebase-utils';
+import { PROFILES, profileForEmail, BOARD_PERSON_UID, ProfileRole } from '@/lib/auth-profiles';
 
-export type UserRole = 'member' | 'coordinator' | 'board';
+export type UserRole = ProfileRole;
 
 export interface AppUser {
   uid: string;
@@ -20,107 +20,202 @@ export interface AppUser {
 }
 
 interface AuthContextType {
+  /** Identidad de persona activa dentro del perfil (null hasta seleccionarla). */
   user: AppUser | null;
+  /** Perfil desbloqueado con contraseña (null si no hay sesión). */
+  profileRole: UserRole | null;
   loading: boolean;
-  signIn: () => Promise<void>;
+  signInProfile: (role: UserRole, password: string) => Promise<boolean>;
+  selectPerson: (person: AppUser) => void;
+  registerMember: (name: string) => Promise<AppUser | null>;
+  clearPerson: () => void;
   logOut: () => Promise<void>;
   authError: string | null;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
+  profileRole: null,
   loading: true,
-  signIn: async () => {},
+  signInProfile: async () => false,
+  selectPerson: () => {},
+  registerMember: async () => null,
+  clearPerson: () => {},
   logOut: async () => {},
   authError: null,
 });
 
+const personKey = (role: UserRole) => `escire-mm.person.${role}`;
+
+function loginErrorMessage(code: string): string {
+  switch (code) {
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+      return 'Contraseña incorrecta. Verifica e inténtalo de nuevo.';
+    case 'auth/too-many-requests':
+      return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+    case 'auth/network-request-failed':
+      return 'Sin conexión. Revisa tu red e inténtalo de nuevo.';
+    default:
+      return 'No se pudo iniciar sesión (' + code + ').';
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [personUid, setPersonUid] = useState<string | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [personLoading, setPersonLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const profileRole = profileForEmail(firebaseUser?.email);
+
+  // Sesión de perfil (cuenta de servicio).
   useEffect(() => {
-    let userDocUnsub: Unsubscribe | null = null;
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      const role = profileForEmail(fbUser?.email);
+      if (!role) {
+        setPersonUid(null);
+      } else if (role === 'board') {
+        setPersonUid(BOARD_PERSON_UID);
+      } else {
+        setPersonUid(localStorage.getItem(personKey(role)));
+      }
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
-      // Tear down any previous user-doc subscription whenever auth changes.
-      if (userDocUnsub) { userDocUnsub(); userDocUnsub = null; }
+  // Identidad de persona: suscripción viva al doc seleccionado.
+  useEffect(() => {
+    if (!profileRole || !personUid) {
+      setUser(null); // eslint-disable-line react-hooks/set-state-in-effect
+      setPersonLoading(false);
+      return;
+    }
 
-      if (!firebaseUser) {
+    setPersonLoading(true);
+    const ref = doc(db, 'users', personUid);
+    const unsubscribe = onSnapshot(ref, async (snap) => {
+      if (!snap.exists()) {
+        if (profileRole === 'board' && personUid === BOARD_PERSON_UID) {
+          // Auto-reparación: el doc de la Junta debe existir siempre.
+          await setDoc(ref, {
+            uid: BOARD_PERSON_UID,
+            name: 'Junta Directiva / CEO',
+            email: '',
+            role: 'board',
+            area: 'Dirección',
+            team: 'Junta',
+            createdAt: new Date().toISOString(),
+          }, { merge: true });
+          return; // el snapshot se reemite con el doc creado
+        }
+        localStorage.removeItem(personKey(profileRole));
+        setPersonUid(null);
         setUser(null);
-        setLoading(false);
+        setPersonLoading(false);
         return;
       }
 
-      try {
-        const userDocRef = doc(db, 'users', firebaseUser.uid);
-        const initialDoc = await getDoc(userDocRef);
-
-        if (!initialDoc.exists()) {
-          const newUser: AppUser = {
-            uid: firebaseUser.uid,
-            email: firebaseUser.email || '',
-            name: firebaseUser.displayName || 'Usuario',
-            role: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'board' : 'member',
-            area: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'Dirección' : 'TI',
-            team: firebaseUser.email === 'germandiazhernandez1123@gmail.com' ? 'Junta' : 'General',
-          };
-          await setDoc(userDocRef, { ...newUser, createdAt: new Date().toISOString() });
-        }
-
-        // Subscribe to live updates of the user doc so that role / coordinator
-        // changes propagate to the UI immediately.
-        userDocUnsub = onSnapshot(userDocRef, (snap) => {
-          if (!snap.exists()) {
-            setUser(null);
-            setLoading(false);
-            return;
-          }
-          const data = snap.data() as AppUser;
-          if (firebaseUser.email === 'germandiazhernandez1123@gmail.com') {
-            if (data.role !== 'board') {
-              updateDoc(userDocRef, { role: 'board', area: 'Dirección', team: 'Junta' }).catch(() => {});
-            }
-            data.role = 'board';
-          }
-          setUser(data);
-          setLoading(false);
-        }, (error) => {
-          console.error('User doc snapshot error:', error);
-          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
-          setLoading(false);
-        });
-      } catch (error: any) {
-        console.error('Auth setup error:', error.code, error.message);
-        setAuthError('[ERROR ' + (error.code || 'UNKNOWN') + '] ' + (error.message || 'Error al acceder a la base de datos.'));
-        setLoading(false);
+      const data = snap.data() as AppUser;
+      // La identidad debe corresponder al perfil desbloqueado.
+      const roleMatches =
+        profileRole === 'board' ? data.role === 'board' :
+        profileRole === 'coordinator' ? data.role === 'coordinator' :
+        data.role === 'member';
+      if (!roleMatches) {
+        localStorage.removeItem(personKey(profileRole));
+        setPersonUid(null);
+        setUser(null);
+        setPersonLoading(false);
+        return;
       }
+
+      setUser(data);
+      setPersonLoading(false);
+    }, (error) => {
+      console.error('Person doc snapshot error:', error);
+      setUser(null);
+      setPersonLoading(false);
     });
 
-    return () => {
-      if (userDocUnsub) userDocUnsub();
-      unsubscribe();
-    };
-  }, []);
+    return () => unsubscribe();
+  }, [profileRole, personUid]);
 
-  const signIn = async () => {
+  const signInProfile = useCallback(async (role: UserRole, password: string): Promise<boolean> => {
     setAuthError(null);
     try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      await signInWithEmailAndPassword(auth, PROFILES[role].email, password);
+      return true;
     } catch (error: any) {
-      console.error('Sign in error:', error);
-      setAuthError('Error al abrir la ventana de Google: ' + (error.message || 'Inténtalo de nuevo.'));
+      setAuthError(loginErrorMessage(error.code || 'desconocido'));
+      return false;
     }
-  };
+  }, []);
 
-  const logOut = async () => {
+  const selectPerson = useCallback((person: AppUser) => {
+    const role = profileForEmail(auth.currentUser?.email);
+    if (!role) return;
+    localStorage.setItem(personKey(role), person.uid);
+    setPersonUid(person.uid);
+  }, []);
+
+  const registerMember = useCallback(async (name: string): Promise<AppUser | null> => {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    const slug = trimmed.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '_');
+    const uid = `person_${slug}`;
+    const ref = doc(db, 'users', uid);
+    try {
+      const existing = await getDoc(ref);
+      if (existing.exists()) {
+        const data = existing.data() as AppUser;
+        if (data.role !== 'member') {
+          setAuthError('Ese nombre pertenece a un perfil de coordinación. Elige otro.');
+          return null;
+        }
+        return data;
+      }
+      const newPerson: AppUser = {
+        uid,
+        email: '',
+        name: trimmed,
+        role: 'member',
+        area: 'TI',
+        team: 'General',
+      };
+      await setDoc(ref, { ...newPerson, createdAt: new Date().toISOString() });
+      return newPerson;
+    } catch (error: any) {
+      console.error('Register member error:', error);
+      setAuthError('No se pudo registrar el nombre. Inténtalo de nuevo.');
+      return null;
+    }
+  }, []);
+
+  const clearPerson = useCallback(() => {
+    const role = profileForEmail(auth.currentUser?.email);
+    if (role) localStorage.removeItem(personKey(role));
+    setPersonUid(null);
+    setUser(null);
+  }, []);
+
+  const logOut = useCallback(async () => {
+    const role = profileForEmail(auth.currentUser?.email);
+    if (role) localStorage.removeItem(personKey(role));
+    setPersonUid(null);
+    setUser(null);
     await signOut(auth);
-  };
+  }, []);
+
+  const loading = !authReady || personLoading;
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, logOut, authError }}>
+    <AuthContext.Provider value={{ user, profileRole, loading, signInProfile, selectPerson, registerMember, clearPerson, logOut, authError }}>
       {children}
     </AuthContext.Provider>
   );
